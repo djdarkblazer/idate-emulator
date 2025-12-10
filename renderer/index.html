@@ -2,80 +2,278 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>iDatePH Revival Project</title>
+  <title>iDatePH Revival Project - Server Emulator</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-root">
     <div class="top-bar">
-      <div class="top-tabs">
-        <button class="tab-btn active" data-view="log-view">Log</button>
-        <button class="tab-btn" data-view="settings-view">Settings</button>
+      <div class="top-header">
+        <img src="./assets/idate.png"/> 
       </div>
-
-      <div class="top-right">
-        <button id="start-btn" class="start-btn state-start">START</button>
+      <div class="top-tabs">
+        <button class="tab-btn active" data-view="settings-view">
+          <span class="tab-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <line x1="5" y1="7" x2="19" y2="7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <circle cx="10" cy="7" r="2" fill="currentColor"/>
+              <line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <circle cx="14" cy="12" r="2" fill="currentColor"/>
+              <line x1="5" y1="17" x2="19" y2="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <circle cx="8" cy="17" r="2" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="tab-label">Settings</span>
+        </button>
+        <button class="tab-btn" data-view="log-view">
+          <span class="tab-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2.5" y="4" width="19" height="16" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M7 9l3 3-3 3" 
+                    fill="none" 
+                    stroke="currentColor" 
+                    stroke-width="1.8" 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round"/>
+              <line x1="12" y1="13" x2="17" y2="13" 
+                    stroke="currentColor" 
+                    stroke-width="1.8" 
+                    stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="tab-label">Log</span>
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <button id="start-btn" class="btn btn--primary btn--full">Start Server</button>
       </div>
     </div>
 
     <div class="content">
-      <div id="log-view" class="view active">
-        <div class="log-panel">
+      <div class="promo-carousel">
+        <div id="carousel-slides" class="carousel-slides">
+          <div class="carousel-slide" style="background-image: url('./assets/carousel-banner3.png');"></div>
+          <div class="carousel-slide" style="background-image: url('./assets/carousel-banner1.png');"></div>
+          <div class="carousel-slide" style="background-image: url('./assets/carousel-banner2.png');"></div>
+        </div>
+        <button class="carousel-nav prev" type="button">‹</button>
+        <button class="carousel-nav next" type="button">›</button>
+        <div id="carousel-dots" class="carousel-dots">
+          <span class="dot active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+     <div class="inner-content">
+      
+      <div id="log-view" class="view">
+        <div class="settings-panel">
+          <h2>Server Log</h2>
           <div id="log-output" class="log-output"></div>
-          <button id="save-log-btn" class="save-fab hidden">Save Log</button>
         </div>
       </div>
 
-    <div id="settings-view" class="view">
-      <div class="settings-panel">
-        <h2>Character Settings</h2>
-
-        <div class="settings-grid">
-          <div class="settings-row">
-            <label for="char-name">Character Name</label>
-            <input
-              type="text"
-              id="char-name"
-              maxlength="16"
-              placeholder="User"
-            />
+      <div id="settings-view" class="view active">
+        <div class="settings-panel">
+          <h2>Game Launcher Executable Path:</h2>
+          <div class="settings-grid">
+            <div class="settings-row">
+              <div class="input-group">
+                <input
+                  type="text"
+                  id="launcher-path"
+                  placeholder=""
+                />
+                <button
+                  id="browse-path-btn"
+                  class="browse-btn"
+                  type="button"
+                >
+                  BROWSE...
+                </button>
+              </div>
+              <div class="settings-hint">Browse and select your <strong>iDateLauncher.exe</strong> file.</div>
+            </div>
           </div>
 
-          <div class="settings-row">
-            <label for="gender">Gender</label>
-            <select id="gender">
-              <option value="1">1 – Male</option>
-              <option value="2" selected>2 – Female</option>
-            </select>
+        
+          <h2>Character Settings</h2>
+          <div class="settings-grid four-columns">
+            <div class="settings-row">
+              <label for="char-name">Character Name</label>
+              <input
+                type="text"
+                id="char-name"
+                maxlength="16"
+                placeholder="User"
+              />
+            </div>
+
+            <div class="settings-row">
+              <label for="gender">Gender</label>
+              <select id="gender">
+                <option value="1">1 – Male</option>
+                <option value="2" selected>2 – Female</option>
+              </select>
+            </div>
+
+            <div class="settings-row">
+              <label for="honey-name">Honey Name</label>
+              <input
+                type="text"
+                id="honey-name"
+                maxlength="16"
+                placeholder="(optional)"
+              />
+            </div>
+
+            <div class="settings-row">
+              <label for="event-id">Event</label>
+              <select id="event-id">
+                <option value="0">0 – None</option>
+                <option value="3">3 – Valentine</option>
+                <option value="4">4 – Halloween</option>
+                <option value="5" selected>5 – Christmas</option>
+              </select>
+            </div>
           </div>
 
-          <div class="settings-row">
-            <label for="honey-name">Honey Name</label>
-            <input
-              type="text"
-              id="honey-name"
-              maxlength="16"
-              placeholder="(optional)"
-            />
+          <h2 class="section-title">Avatar Settings</h2>
+          <div class="settings-grid four-columns">
+            <div class="settings-row">
+              <label for="hair-id">Hair</label>
+              <select id="hair-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="face-id">Face</label>
+              <select id="face-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="jacket-id">Jacket / Top</label>
+              <select id="jacket-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="gloves-id">Gloves</label>
+              <select id="gloves-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="pants-id">Pants</label>
+              <select id="pants-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="shoes-id">Shoes</label>
+              <select id="shoes-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="bracelet-id">Bracelet</label>
+              <select id="bracelet-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="bag-id">Bag</label>
+              <select id="bag-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="glasses-id">Glasses</label>
+              <select id="glasses-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="earring-id">Earring</label>
+              <select id="earring-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="title-id">Title</label>
+              <select id="title-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="pet-id">Pet</label>
+              <select id="pet-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="nicknamecolor-id">Nickname Color</label>
+              <select id="nicknamecolor-id"></select>
+            </div>
+
+            <div class="settings-row">
+              <label for="chatcolor-id">Chat Color</label>
+              <select id="chatcolor-id"></select>
+            </div>
+
+            <div class="settings-row settings-disabled">
+              <label for="setitem-id">Set Item</label>
+              <select id="setitem-id" disabled="true"></select>
+            </div>
+
+            <div class="settings-row" style="grid-column: span 4;">
+              <div class="settings-separator"></div>
+            </div>
+
+            <div class="settings-row" style="grid-column: span 3;">
+              <p class="settings-hint">
+                Settings apply to new sessions (re-log in the game after changing).
+              </p>
+            </div>
+
+            <div class="settings-row">
+              <button id="reset-avatar-btn" class="btn btn--soft-danger btn--full reset-btn">
+                Reset Settings
+              </button>
+            </div>
           </div>
 
-          <div class="settings-row">
-            <label for="event-id">Event</label>
-            <select id="event-id">
-              <option value="0">0 – None</option>
-              <option value="3">3 – Valentine</option>
-              <option value="4">4 – Halloween</option>
-              <option value="5" selected>5 – Christmas</option>
-            </select>
+        </div>
+      </div>
+     </div>
+
+      
+
+      <!-- <div id="credits-view" class="view">
+        <div class="settings-panel">
+          <h2>About</h2>
+
+          <div class="settings-grid" style="grid-template-columns: 1fr;">
+            <div class="settings-row">
+              <label>Developer</label>
+              <div>Kijuwoo</div>
+            </div>
+
+            <div class="settings-separator"></div>
+
+            <div class="settings-row">
+              <label>Contributors</label>
+              <div>Dan</div>
+              <div>xDev</div>
+            </div>
+
+            <div class="settings-separator"></div>
+
+            <div class="settings-row settings-hint">
+              <label>Discord</label>
+              <a
+                href="https://discord.gg/idateph"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="settings-link"
+              >
+                Join the iDatePH Discord
+              </a>
+            </div>
           </div>
         </div>
-
-        <p class="settings-hint">
-          Settings apply to new sessions (re-log in the game after changing).
-        </p>
-      </div>
+      </div> -->
     </div>
-
+  </div>
 
   <script src="renderer.js"></script>
 </body>

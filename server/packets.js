@@ -74,88 +74,146 @@ const EVENT_NAMES = {
 
 function buildCharacterInfoPacket(session) {
   const pkt = Buffer.alloc(184, 0);
-  
+
   pkt.writeUInt16LE(184, 0);
   pkt.writeUInt16LE(OP.PRIVATE_INFO, 2);
   pkt.writeUInt16LE(0, 4);
   pkt.writeUInt16LE(0, 6);
-  
+
   pkt.writeUInt32LE(session.characterId, 0x08);
   pkt.writeUInt8(0, 0x0C);
   pkt.writeUInt8(session.gender, 0x0D);
   pkt.writeUInt16LE(0, 0x0E);
-  
+
   writeWString(pkt, 0x10, session.characterName, 16);
-  
+
   pkt.writeUInt32LE(0, 0x30);
   pkt.writeUInt16LE(session.characterLevel, 0x34);
   pkt.writeUInt16LE(0, 0x36);
   pkt.writeUInt16LE(0, 0x38);
   pkt.writeUInt16LE(0, 0x3A);
-  
-  const resourceID = session.gender;
-  
+
+  // Base clothing (hair/face/jacket/gloves/pants/shoes)
+  function getEquippedTypeId(category) {
+    for (const [, item] of session.inventory) {
+      if (item.category === category && item.equipped === 1) {
+        return item.itemTypeId;
+      }
+    }
+    return session.gender; // fallback
+  }
+
+  // 1 = Hair (cat 0x0B)
   pkt.writeUInt16LE(1, 0x3C);
-  pkt.writeUInt16LE(resourceID, 0x3E);
+  pkt.writeUInt16LE(getEquippedTypeId(0x0B), 0x3E);
+
+  // 2 = Face (cat 0x0C)
   pkt.writeUInt16LE(2, 0x40);
-  pkt.writeUInt16LE(resourceID, 0x42);
+  pkt.writeUInt16LE(getEquippedTypeId(0x0C), 0x42);
+
+  // 3 = Jacket/Top (cat 0x0D)
   pkt.writeUInt16LE(3, 0x44);
-  pkt.writeUInt16LE(resourceID, 0x46);
+  pkt.writeUInt16LE(getEquippedTypeId(0x0D), 0x46);
+
+  // 4 = Gloves (cat 0x0E)
   pkt.writeUInt16LE(4, 0x48);
-  pkt.writeUInt16LE(resourceID, 0x4A);
+  pkt.writeUInt16LE(getEquippedTypeId(0x0E), 0x4A);
+
+  // 5 = Pants (cat 0x0F)
   pkt.writeUInt16LE(5, 0x4C);
-  pkt.writeUInt16LE(resourceID, 0x4E);
+  pkt.writeUInt16LE(getEquippedTypeId(0x0F), 0x4E);
+
+  // 6 = Shoes (cat 0x10)
   pkt.writeUInt16LE(6, 0x50);
-  pkt.writeUInt16LE(resourceID, 0x52);
-  
+  pkt.writeUInt16LE(getEquippedTypeId(0x10), 0x52);
+
   pkt.writeUInt32LE(0, 0x54);
-  
+
   if (session.honeyName && session.honeyName.length > 0) {
     pkt.writeUInt32LE(session.honeyName.length, 0x58);
     writeWString(pkt, 0x5C, session.honeyName, 16);
   } else {
     pkt.writeUInt32LE(0, 0x58);
   }
-  
+
+  // Accessories (bracelet/bag/glasses/.../nickColor/chatColor/setItem)
   const accessorySlots = [
-    { name: 'bracelet',  offset: 0x7C, category: 0x1F },
-    { name: 'bag',       offset: 0x80, category: 0x20 },
-    { name: 'glasses',   offset: 0x84, category: 0x21 },
-    { name: 'earring',   offset: 0x88, category: 0x22 },
-    { name: 'particle',  offset: 0x8C, category: 0x23 },
-    { name: 'title',     offset: 0x90, category: 0x24 },
-    { name: 'pet',       offset: 0x94, category: 0x25 },
-    { name: 'nickColor', offset: 0x98, category: 0x26 },
-    { name: 'chatColor', offset: 0x9C, category: 0x27 },
-    { name: 'setItem',   offset: 0xA0, category: 0x28 },
+    { name: 'bracelet',  offset: 0x7C, category: 0x1F }, // 31
+    { name: 'bag',       offset: 0x80, category: 0x20 }, // 32
+    { name: 'glasses',   offset: 0x84, category: 0x21 }, // 33
+    { name: 'earring',   offset: 0x88, category: 0x22 }, // 34
+    { name: 'particle',  offset: 0x8C, category: 0x23 }, // 35
+    { name: 'title',     offset: 0x90, category: 0x24 }, // 36
+    { name: 'pet',       offset: 0x94, category: 0x25 }, // 37
+    { name: 'nickColor', offset: 0x98, category: 0x26 }, // 38
+    { name: 'chatColor', offset: 0x9C, category: 0x27 }, // 39
+    { name: 'setItem',   offset: 0xA0, category: 0x28 }, // 40
   ];
+
+  const FALLBACK_COLOR_TYPE = 10001; // from your JSON
+  const FALLBACK_VARIANT     = 1;
 
   for (const slot of accessorySlots) {
     let equippedItem = null;
-    for (const [key, item] of session.inventory) {
+
+    // Try to find an equipped item in this category
+    for (const [, item] of session.inventory) {
       if (item.category === slot.category && item.equipped === 1) {
         equippedItem = item;
         break;
       }
     }
-    
-    if (equippedItem) {
-      if (slot.name === 'title') {
-        const titleData = (equippedItem.itemTypeId << 16) | 0;
-        pkt.writeUInt32LE(titleData, slot.offset);
-      } else {
-        const resourceId = (equippedItem.variantId << 16) | (equippedItem.uniqueId & 0xFFFF);
-        pkt.writeUInt32LE(resourceId, slot.offset);
+
+    // If it's nick/chat color and nothing is found,
+    // synthesize an item from appearance or fallback
+    if (!equippedItem && (slot.name === 'nickColor' || slot.name === 'chatColor')) {
+      const app = session.appearance || {};
+      const appearanceTypeId =
+        slot.name === 'nickColor'
+          ? (app.nicknameColorId || 0)
+          : (app.chatColorId || 0);
+
+      const typeId = appearanceTypeId || FALLBACK_COLOR_TYPE;
+
+      if (typeId) {
+        equippedItem = {
+          category: slot.category,
+          itemTypeId: typeId,
+          variantId: FALLBACK_VARIANT,
+          uniqueId: 0,
+        };
       }
-    } else {
-      pkt.writeUInt32LE(0, slot.offset);
     }
+
+    if (!equippedItem) {
+      pkt.writeUInt32LE(0, slot.offset);
+      continue;
+    }
+
+    let value;
+    if (slot.name === 'title') {
+      // Titles: high word = itemTypeId
+      value = (equippedItem.itemTypeId << 16) | 0;
+    } else if (slot.name === 'nickColor' || slot.name === 'chatColor') {
+      // Colors: high word = itemTypeId, low word = variantId
+      value = (equippedItem.itemTypeId << 16) | (equippedItem.variantId & 0xFFFF);
+    } else {
+      // All other accessories (bracelet, bag, glasses, earring, pet, set item, etc.)
+      // Use the same format: high word = itemTypeId, low word = variantId
+      value = (equippedItem.itemTypeId << 16) | (equippedItem.variantId & 0xFFFF);
+    }
+
+    console.log(
+      `[PACKETS] ${slot.name} cat=0x${slot.category.toString(
+        16
+      )} type=${equippedItem.itemTypeId} variant=${equippedItem.variantId ?? 0} -> 0x${value
+        .toString(16)
+        .padStart(8, '0')}`
+    );
+
+    pkt.writeUInt32LE(value, slot.offset);
   }
-  
-  pkt.writeUInt32LE(0, 0xA4);
-  pkt.writeUInt32LE(0, 0xA8);
-  pkt.writeUInt8(0, 0xAC);
-  
+
   return pkt;
 }
 
@@ -240,73 +298,73 @@ function buildChannelList(mainPort) {
 
 function buildClubEnterResult(session) {
   const p = Buffer.alloc(0x60, 0);
-  
+
   p.writeUInt16LE(0x60, 0);
   p.writeUInt16LE(0x5FA, 2);
   p.writeUInt16LE(0, 4);
   p.writeUInt16LE(0, 6);
-  
+
   p.writeUInt32LE(session.characterId, 0x08);
   p.writeUInt8(0, 0x0C);
   p.writeUInt8(session.gender, 0x0D);
   p.writeUInt16LE(0, 0x0E);
-  
+
   writeWString(p, 0x10, session.characterName, 16);
-  
+
   p.writeUInt32LE(0, 0x30);
   p.writeUInt16LE(session.characterLevel, 0x34);
   p.writeUInt16LE(0, 0x36);
   p.writeUInt16LE(0, 0x38);
   p.writeUInt16LE(0, 0x3A);
-  
+
   const defaultVar = session.gender;
-  
+
   p.writeUInt16LE(1, 0x3C); p.writeUInt16LE(defaultVar, 0x3E);
   p.writeUInt16LE(2, 0x40); p.writeUInt16LE(defaultVar, 0x42);
   p.writeUInt16LE(3, 0x44); p.writeUInt16LE(defaultVar, 0x46);
-  
+
   p.writeUInt32LE(0, 0x48);
   p.writeUInt32LE(0, 0x4C);
-  
+
   p.writeUInt16LE(0, 0x50);
   p.writeUInt16LE(0, 0x52);
   p.writeUInt32LE(0, 0x54);
   p.writeUInt32LE(0, 0x58);
   p.writeUInt32LE(0, 0x5C);
-  
+
   return p;
 }
 
 function buildClubSelfSpawn(session) {
   const packetSize = 0xD4;
   const p = Buffer.alloc(packetSize, 0);
-  
+
   p.writeUInt16LE(packetSize, 0);
   p.writeUInt16LE(OP.LOBBY_CHAR_LIST, 2);
   p.writeUInt16LE(0, 4);
   p.writeUInt16LE(0, 6);
-  
+
   let offset = 8;
-  
+
   p.writeUInt32LE(session.characterId, offset + 0x00);
   p.writeUInt8(0, offset + 0x04);
   p.writeUInt8(session.gender, offset + 0x05);
   p.writeUInt8(0, offset + 0x06);
   p.writeUInt8(0, offset + 0x07);
-  
+
   writeWString(p, offset + 0x08, session.characterName, 16);
-  
+
   p.writeUInt32LE(0, offset + 0x28);
   p.writeUInt32LE(0, offset + 0x2C);
   p.writeUInt16LE(session.characterLevel, offset + 0x48);
   p.writeUInt32LE(0, offset + 0x8C);
-  
+
   const posOffset = 0xB8;
   p.writeUInt32LE(0, posOffset + 0x00);
   p.writeFloatLE(550.0, posOffset + 0x04);
   p.writeFloatLE(-700.0, posOffset + 0x08);
   p.writeFloatLE(0.0, posOffset + 0x0C);
-  
+
   return p;
 }
 
@@ -316,55 +374,55 @@ function buildClubPositionSync(session) {
   posPacket.writeUInt16LE(OP.PLAYER_MOVE, 2);
   posPacket.writeUInt16LE(0, 4);
   posPacket.writeUInt16LE(0, 6);
-  
+
   posPacket.writeUInt32LE(session.characterId, 0x08);
   posPacket.writeFloatLE(0.0, 0x0C);
   posPacket.writeFloatLE(-15.0, 0x10);
   posPacket.writeFloatLE(1.0, 0x14);
   posPacket.writeUInt32LE(0, 0x18);
   posPacket.writeUInt16LE(0, 0x1C);
-  
+
   return posPacket;
 }
 
 function buildRoomEnterBroadcast(room, session) {
   const packetSize = 0xD4;
   const p = Buffer.alloc(packetSize, 0);
-  
+
   p.writeUInt16LE(packetSize, 0);
   p.writeUInt16LE(OP.ROOM_ENTER_BROADCAST, 2);
   p.writeUInt16LE(0, 4);
   p.writeUInt16LE(0, 6);
-  
+
   let offset = 8;
   const player = room.players.get(session.characterId);
-  
+
   p.writeUInt32LE(session.characterId, offset + 0x00);
   p.writeUInt8(0, offset + 0x04);
   p.writeUInt8(session.gender, offset + 0x05);
   p.writeUInt8(0, offset + 0x06);
   p.writeUInt8(player.isMaster ? 1 : 0, offset + 0x07);
   writeWString(p, offset + 0x08, session.characterName, 16);
-  
+
   let petItem = null;
-  for (const [key, item] of session.inventory) {
+  for (const [, item] of session.inventory) {
     if (item.category === 0x25 && item.equipped === 1) {
       petItem = item;
       break;
     }
   }
-  
+
   p.writeUInt32LE(petItem ? petItem.itemTypeId : 0, offset + 0x28);
   p.writeUInt32LE(petItem ? petItem.variantId : 0, offset + 0x2C);
   p.writeUInt16LE(session.characterLevel, offset + 0x48);
   p.writeUInt32LE(petItem ? 1 : 0, offset + 0x8C);
-  
+
   const posOffset = 0xB8;
   p.writeUInt32LE(0, posOffset + 0x00);
   p.writeFloatLE(600.0, posOffset + 0x04);
   p.writeFloatLE(-700.0, posOffset + 0x08);
   p.writeFloatLE(0.0, posOffset + 0x0C);
-  
+
   return p;
 }
 
@@ -377,25 +435,25 @@ function buildEventList(eventId) {
     pkt.writeUInt16LE(0, 6);
     return pkt;
   }
-  
+
   const EVENT_SIZE = 0x24;
   const eventCount = 1;
   const packetSize = 8 + (eventCount * EVENT_SIZE);
-  
+
   const pkt = Buffer.alloc(packetSize, 0);
-  
+
   pkt.writeUInt16LE(packetSize, 0);
   pkt.writeUInt16LE(0x0D48, 2);
   pkt.writeUInt16LE(0, 4);
   pkt.writeUInt16LE(0, 6);
-  
+
   const eventOffset = 8;
   pkt.writeUInt32LE(1, eventOffset + 0x00);
   pkt.writeUInt8(eventId, eventOffset + 0x04);
   pkt.writeUInt8(1, eventOffset + 0x05);
   pkt.writeUInt8(2, eventOffset + 0x06);
   pkt.writeUInt8(0, eventOffset + 0x07);
-  
+
   return pkt;
 }
 
@@ -404,7 +462,7 @@ function sendChatMessage(session, message) {
   const lines = message.split('\n');
   const messages = [];
   let currentMsg = '';
-  
+
   for (const line of lines) {
     if (currentMsg.length + line.length + 1 > MAX_CHARS && currentMsg.length > 0) {
       messages.push(currentMsg);
@@ -417,11 +475,11 @@ function sendChatMessage(session, message) {
       }
     }
   }
-  
+
   if (currentMsg.length > 0) {
     messages.push(currentMsg);
   }
-  
+
   messages.forEach((msg, index) => {
     setTimeout(() => {
       sendSingleChatMessage(session, msg);
@@ -433,21 +491,25 @@ function sendSingleChatMessage(session, message) {
   if (message.length > 100) {
     message = message.substring(0, 97) + '...';
   }
-  
+
   const messageBytes = Buffer.byteLength(message, 'utf16le');
   const packetSize = 16 + messageBytes + 2;
-  
+
   if (packetSize > 272) return;
-  
+
   const packet = Buffer.alloc(packetSize, 0);
   packet.writeUInt16LE(packetSize, 0);
   packet.writeUInt16LE(OP.ROOM_CHAT, 2);
   packet.writeUInt16LE(0, 4);
   packet.writeUInt16LE(0, 6);
+
   packet.writeUInt32LE(session.characterId, 8);
-  packet.writeUInt32LE(0, 12);
+
+  const chatColorId = session.appearance?.chatColorId ?? 0;
+  packet.writeUInt32LE(chatColorId, 12);
+
   writeWString(packet, 16, message, 128);
-  
+
   session.socket.write(packet);
 }
 

@@ -352,6 +352,19 @@ function cmdGiveAll(args, session) {
     return `Added ${addedCount} items (${skippedCount} owned, ${wrongGenderCount} wrong gender)`;
 }
 
+function cmdSaveItems(session) {
+  if (!session) return 'No active session.';
+
+  try {
+    updateSettingsFromSession(session);
+    return 'Current equipped items saved to emulator settings.';
+  } catch (err) {
+    console.error('[SAVEITEMS] Failed:', err);
+    return 'Failed to save equipped items.';
+  }
+}
+
+
 function cmdInventory(args, session) {
     if (!session) {
         return 'ERROR: No active session';
@@ -447,6 +460,7 @@ function cmdHelp(args) {
             lines.push('Commands (2/3):');
             lines.push('\\search <keyword> [page] - Search items');
             lines.push('\\giveall <category> - Add all items');
+            lines.push('\\saveitems Save currently equipped items');
             lines.push('Type \\help 3 for more');
             break;
 
@@ -496,6 +510,10 @@ function executeCommand(message, session) {
         
         case 'giveall':
             result = cmdGiveAll(args, session);
+            break;
+
+        case 'saveitems':
+            result = cmdSaveItems(session);
             break;
         
         case 'inv':

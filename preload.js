@@ -20,3 +20,8 @@ contextBridge.exposeInMainWorld('emu', {
     });
   },
 });
+
+contextBridge.exposeInMainWorld('emuAPI', {
+  launchGame: () => ipcRenderer.invoke('launch-game'),
+  browseExe: () => ipcRenderer.invoke('browse-exe'),
+});

@@ -1,9 +1,9 @@
 {
   "name": "idate-emulator",
-  "version": "1.0.0",
+  "version": "1.1.2",
   "description": "iDatePH Revival Project - Server Emulator",
   "main": "main.js",
-  "author": "Kijuwoo",
+  "author": "xDe",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder"
@@ -15,6 +15,10 @@
   "build": {
     "appId": "com.idate.emulator",
     "productName": "iDatePH Emulator",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "files": [
       "main.js",
       "preload.js",
@@ -26,14 +30,10 @@
     "extraResources": [
       "server/ShopItem.ido"
     ],
+    "icon": "assets/icon-idate-emulator.ico",
     "win": {
-      "target": "nsis"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": true,
-      "allowToChangeInstallationDirectory": true,
-      "allowElevation": true
+      "target": "portable",
+      "artifactName": "iDatePH-Emulator-${version}.exe"
     }
   }
 }
