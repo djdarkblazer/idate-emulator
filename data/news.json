@@ -1,0 +1,42 @@
+{
+  "updates": [
+    {
+      "title": "Beware of Unverified Information",
+      "desc": "As long as there is no official announcement from the Dev or staff team, everything else is considered unauthorized.",
+      "date": "December 10, 2025",
+      "link": "https://discord.gg/idateph"
+    },
+    {
+      "title": "🚨 Important Notice: Project Status and Independent Versions",
+      "desc": "If you choose to try them, please do so cautiously. That said, we encourage a positive and supportive community, it's exciting to see others experimenting with bringing the game online for everyone to enjoy, so let’s keep the atmosphere constructive and friendly. ",
+      "date": "December 11, 2025",
+      "link": "#"
+    },
+    {
+      "title": "We have a Community Build Emulator",
+      "desc": "Check Downloads on Discord Server!",
+      "date": "December 11, 2025",
+      "link": "#"
+    }
+  ],
+  "events": [
+    {
+      "title": "TEST PLAY RELEASE: Server EXP Boost!",
+      "desc": "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+      "date": "December 20, 2025",
+      "link": "#"
+    },
+    {
+      "title": "GM & DEV: Win Rare In-Game Items!",
+      "desc": "WIN Free Items and 5,000 Points",
+      "date": "December 20, 2025",
+      "link": "#"
+    },
+    {
+      "title": "Developer Q&A Session on Discord",
+      "desc": "Ask question on the Discord Server",
+      "date": "December 11, 2025",
+      "link": "https://discord.gg/idateph"
+    }
+  ]
+}

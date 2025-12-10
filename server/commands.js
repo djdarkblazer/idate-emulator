@@ -2,6 +2,105 @@ const { itemDB } = require('./itemDatabase');
 const { OP } = require('./packets');
 const { writeWString } = require('./helpers');
 
+const fs = require('fs');
+const path = require('path');
+const CATEGORY_NAMES = {
+    0x0B: "Hair",
+    0x0C: "Face",
+    0x0D: "Jacket",
+    0x0E: "Gloves",
+    0x0F: "Pants",
+    0x10: "Shoes",
+    0x1F: "Bracelet",
+    0x20: "Bag",
+    0x21: "Glasses",
+    0x22: "Earring",
+    0x23: "Particle",
+    0x24: "Title",
+    0x25: "Pet",
+    0x26: "Nick Color",
+    0x27: "Chat Color",
+    0x28: "Set Item"
+};
+
+function cmdGetItems() {
+    return itemDB.items.map(i => ({
+        category: i.category,
+        categoryName: CATEGORY_NAMES[i.category] || `Cat ${i.category}`,
+        itemTypeId: i.itemTypeId,
+        variantId: i.variantId,
+        name: i.name
+    }));
+}
+
+
+
+// Helper function to get the correct filename
+function getInventoryFilename(session) {
+    if (session && session.gender === 1) {
+        return 'MaleSettings.json';
+    }
+    // Default to Female for gender 2 or if undefined
+    return 'FemaleSettings.json';
+}
+
+function cmdSaveInventory(args, session) {
+    try {
+        if (!session) return "Error: No session found to save.";
+
+        const items = Array.from(session.inventory.values());
+        
+        // Determine filename based on gender
+        const filename = getInventoryFilename(session);
+        const savePath = path.join(__dirname, filename);
+
+        fs.writeFileSync(savePath, JSON.stringify(items, null, 2), 'utf8');
+
+        console.log(`[3XPLOIT -SAVEINV] Saved ${items.length} items to ${filename}`);
+        return `Inventory saved to ${filename} (${items.length} items)`;
+
+    } catch (err) {
+        console.error('[3XPLOIT -SAVEINV] ERROR:', err);
+        return `Failed to save inventory: ${err.message}`;
+    }
+}
+
+function cmdLoadInventory(args, session) {
+    try {
+        if (!session) return "Error: No session found to load.";
+
+        // Determine filename based on gender
+        const filename = getInventoryFilename(session);
+        const loadPath = path.join(__dirname, filename);
+
+        if (!fs.existsSync(loadPath)) {
+            console.log(`[3XPLOIT -LOADINV] File not found: ${filename}`);
+            return `No ${filename} found.`;
+        }
+
+        const data = JSON.parse(fs.readFileSync(loadPath, 'utf8'));
+
+        session.inventory.clear();
+        let nextUID = session.nextUniqueId;
+
+        data.forEach(item => {
+            item.uniqueId = nextUID++;
+            session.inventory.set(
+                (item.category << 16) | item.itemTypeId,
+                item
+            );
+        });
+
+        console.log(`[3XPLOIT -LOADINV] Loaded ${data.length} items from ${filename}`);
+        return `Loaded ${data.length} items from ${filename}.`;
+
+    } catch (err) {
+        console.error('[3XPLOIT -LOADINV] ERROR:', err);
+        return `Failed to load: ${err.message}`;
+    }
+}
+
+
 function isItemForGender(item, gender) {
     const itemGender = (item.itemTypeId % 2 === 0) ? 2 : 1;
     return itemGender === gender;
@@ -352,19 +451,6 @@ function cmdGiveAll(args, session) {
     return `Added ${addedCount} items (${skippedCount} owned, ${wrongGenderCount} wrong gender)`;
 }
 
-function cmdSaveItems(session) {
-  if (!session) return 'No active session.';
-
-  try {
-    updateSettingsFromSession(session);
-    return 'Current equipped items saved to emulator settings.';
-  } catch (err) {
-    console.error('[SAVEITEMS] Failed:', err);
-    return 'Failed to save equipped items.';
-  }
-}
-
-
 function cmdInventory(args, session) {
     if (!session) {
         return 'ERROR: No active session';
@@ -460,7 +546,6 @@ function cmdHelp(args) {
             lines.push('Commands (2/3):');
             lines.push('\\search <keyword> [page] - Search items');
             lines.push('\\giveall <category> - Add all items');
-            lines.push('\\saveitems Save currently equipped items');
             lines.push('Type \\help 3 for more');
             break;
 
@@ -511,10 +596,6 @@ function executeCommand(message, session) {
         case 'giveall':
             result = cmdGiveAll(args, session);
             break;
-
-        case 'saveitems':
-            result = cmdSaveItems(session);
-            break;
         
         case 'inv':
         case 'inventory':
@@ -525,7 +606,14 @@ function executeCommand(message, session) {
         case '?':
             result = cmdHelp(args);
             break;
-        
+        case 'saveinv':
+        case 'saveinventory':
+            result = cmdSaveInventory(args, session);
+            break;
+        case 'loadinv':
+        case 'loadinventory':
+            result = cmdLoadInventory(args, session);
+            break;
         default:
             result = `Unknown command: \\${cmd} | Type \\help for commands`;
             break;
@@ -537,5 +625,8 @@ function executeCommand(message, session) {
 module.exports = {
     executeCommand,
     isItemForGender,
-    getCorrectVariantForGender
+    getCorrectVariantForGender,
+    cmdSaveInventory,
+    cmdLoadInventory,
+    cmdGetItems
 };

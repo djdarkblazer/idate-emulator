@@ -1,87 +1,20 @@
-const fs = require('fs');
-const path = require('path');
-
 let running = false;
 
 let emuSettings = {
-  characterName: 'PlayerOne',
-  gender: 0,
+  characterName: '[DEV]Kijuwoo~',
+  gender: 2,
   honeyName: '',
   eventId: 5,
-  launcherPath: ''
 };
-
-const USER_DATA_DIR = (process.env.APPDATA && path.join(process.env.APPDATA, 'idate-emulator')) || path.join(__dirname, '..');
-const SETTINGS_PATH = path.join(USER_DATA_DIR, 'emu-settings.json');
 
 let mainServer = null;
 let rl = null;
 const sockets = new Set();
 
-function saveEmuSettingsToDisk() {
-  try {
-    fs.mkdirSync(USER_DATA_DIR, { recursive: true });
-    fs.writeFileSync(
-      SETTINGS_PATH,
-      JSON.stringify(emuSettings, null, 2),
-      'utf8'
-    );
-    console.log('[SETTINGS] Saved to', SETTINGS_PATH);
-  } catch (err) {
-    console.error('[SETTINGS] Failed to save settings:', err.message);
-  }
-}
-
 function setEmuSettings(newSettings) {
   emuSettings = { ...emuSettings, ...newSettings };
   console.log('[SETTINGS] Updated emulator settings:', emuSettings);
-  saveEmuSettingsToDisk();
 }
-
-function getEmuSettings() {
-  return emuSettings;
-}
-
-function updateSettingsFromSession(session) {
-  if (!session) return;
-
-  const findEquipped = (predicate) => {
-    for (const item of session.inventory.values()) {
-      if (predicate(item) && item.equipped) {
-        return item.itemTypeId;
-      }
-    }
-    return null;
-  };
-
-  const updated = {
-    characterName: session.characterName,
-    gender: session.gender,
-    honeyName: session.honeyName || '',
-    eventId: session.activeEvent ?? 0,
-
-    hairId:   findEquipped(i => i.slot === 0x0B) ?? null,
-    faceId:   findEquipped(i => i.slot === 0x0C) ?? null,
-    jacketId: findEquipped(i => i.slot === 0x0D) ?? null,
-    glovesId: findEquipped(i => i.slot === 0x0E) ?? null,
-    pantsId:  findEquipped(i => i.slot === 0x0F) ?? null,
-    shoesId:  findEquipped(i => i.slot === 0x10) ?? null,
-
-    braceletId:     findEquipped(i => i.category === 0x1F) ?? null,
-    bagId:          findEquipped(i => i.category === 0x20) ?? null,
-    glassesId:      findEquipped(i => i.category === 0x21) ?? null,
-    earringId:      findEquipped(i => i.category === 0x22) ?? null,
-    titleId:        findEquipped(i => i.category === 0x24) ?? null,
-    petId:          findEquipped(i => i.category === 0x25) ?? null,
-    nicknameColorId:findEquipped(i => i.category === 0x26) ?? null,
-    chatColorId:    findEquipped(i => i.category === 0x27) ?? null,
-    setItemId:      findEquipped(i => i.category === 0x28) ?? null,
-  };
-
-  setEmuSettings(updated);
-}
-
-global.updateSettingsFromSession = updateSettingsFromSession;
 
 function startServer() {
   if (running) {
@@ -91,42 +24,45 @@ function startServer() {
   running = true;
   console.log('[SERVER] Starting...');
 
-  const net = require('net');
-  const { itemDB } = require('./itemDatabase');
-  const { getStarterItems, getStarterItemsSummary, CATEGORIES } = require('./starterItems');
-  const { hx, mkPkt, logPkt, readWString, writeWString, calculateJudgment, getBoosterMultiplier, getMaxBoosterMultiplier, getMaxBoosterGauge } = require('./helpers');
-  const { OP, EVENTS, EVENT_NAMES, buildCharacterInfoPacket, buildExpTable, buildRelationExpTable, buildCharacterCheck, buildServerList, buildChannelList, buildClubEnterResult, buildClubSelfSpawn, buildClubPositionSync, buildRoomEnterBroadcast, buildEventList, sendChatMessage, sendSingleChatMessage } = require('./packets');
-  const { GameSession, Room } = require('./session');
-  const readline = require('readline');
-  const { executeCommand } = require('./commands');
 
-  const HOST = '127.0.0.1';
-  const MAIN_PORT = 8132;
+const net = require('net');
+const path = require('path');
+const { itemDB } = require('./itemDatabase');
+const { getStarterItems, getStarterItemsSummary, CATEGORIES } = require('./starterItems');
+const { hx, mkPkt, logPkt, readWString, writeWString, calculateJudgment, getBoosterMultiplier, getMaxBoosterMultiplier, getMaxBoosterGauge } = require('./helpers');
+const { OP, EVENTS, EVENT_NAMES, buildCharacterInfoPacket, buildExpTable, buildRelationExpTable, buildCharacterCheck, buildServerList, buildChannelList, buildClubEnterResult, buildClubSelfSpawn, buildClubPositionSync, buildRoomEnterBroadcast, buildEventList, sendChatMessage, sendSingleChatMessage } = require('./packets');
+const { GameSession, Room } = require('./session');
+const readline = require('readline');
+const { executeCommand } = require('./commands');
+const { cmdSaveInventory } = require('./commands');
 
-  const HANDSHAKE = Buffer.from('0800640000000000', 'hex');
+const HOST = '127.0.0.1';
+const MAIN_PORT = 8132;
 
-  global.rooms = new Map();
-  global.activeSession = null;
+const HANDSHAKE = Buffer.from('0800640000000000', 'hex');
 
-  let connectionCount = 0;
-  let nextRoomId = 1000;
+global.rooms = new Map();
+global.activeSession = null;
 
-  try {
-    const idoPath = path.join(__dirname, 'ShopItem.ido');
-    itemDB.load(idoPath);
-    console.log(
-      `[ITEMDB] Loaded ShopItem.ido from ${idoPath} (items=${itemDB.items?.length || 0})`
-    );
-  } catch (err) {
-    console.error('[ITEMDB] Failed to load ShopItem.ido:', err.message);
-    console.error('[ITEMDB] Commands like \\additem / \\addset will NOT work without it.');
-  }
+let connectionCount = 0;
+let nextRoomId = 1000;
 
-  function getActiveSession() {
-    return global.activeSession;
-  }
+try {
+  const idoPath = path.join(__dirname, 'ShopItem.ido');
+  itemDB.load(idoPath);
+  console.log(
+    `[ITEMDB] Loaded ShopItem.ido from ${idoPath} (items=${itemDB.items?.length || 0})`
+  );
+} catch (err) {
+  console.error('[ITEMDB] Failed to load ShopItem.ido:', err.message);
+  console.error('[ITEMDB] Commands like \\additem / \\addset will NOT work without it.');
+}
 
-  mainServer = net.createServer(sock => {
+function getActiveSession() {
+  return global.activeSession;
+}
+
+const mainServer = net.createServer(sock => {
   connectionCount++;
   const connId = connectionCount;
   console.log(`[MAIN #${connId}] New connection from ${sock.remoteAddress}:${sock.remotePort}`);
@@ -138,7 +74,16 @@ function startServer() {
   
   const session = new GameSession(sock, emuSettings);
   global.activeSession = session;
-  
+  //MODIFICATION TO LOAD AUTOMATICALLY
+  // Auto-load inventory
+try {
+    const { cmdLoadInventory } = require('./commands');
+    const result = cmdLoadInventory([], session);
+    console.log("[AUTOLOAD] " + result);
+} catch (e) {
+    console.log("[AUTOLOAD] Failed:", e.message);
+}
+  //END MODIFICATION
   sock.write(HANDSHAKE);
   logPkt('>', HANDSHAKE, 'HANDSHAKE', `[MAIN #${connId}] `);
   
@@ -422,15 +367,21 @@ function startServer() {
           resp.writeUInt16LE(0, 6);
           sock.write(resp);
           logPkt('>', resp, 'CHAR_EQUIP SUCCESS', `[MAIN #${connId}] `);
+          // AUTOSAVE EQUIP
+try {
+    cmdSaveInventory([], session);
+    console.log("[AUTOSAVE] Inventory saved after CHAR_EQUIP");
+} catch (e) {
+    console.log("[AUTOSAVE] Failed:", e.message);
+}
 
-          updateSettingsFromSession(session);
           break;
         }
 
         case OP.APPEARANCE_BROADCAST:
         {
           if (pkt.length < 48) break;
-
+          
           const accessoryData = {
             bracelet:  pkt.readUInt32LE(8),
             bag:       pkt.readUInt32LE(12),
@@ -443,7 +394,7 @@ function startServer() {
             chatColor: pkt.readUInt32LE(40),
             setItem:   pkt.readUInt32LE(44),
           };
-
+          
           const accessorySlotMap = {
             bracelet:  0x1F,
             bag:       0x20,
@@ -456,19 +407,17 @@ function startServer() {
             chatColor: 0x27,
             setItem:   0x28,
           };
-
-          // Clear equipped flags on all accessories
-          for (const item of session.inventory.values()) {
+          
+          for (const [key, item] of session.inventory) {
             if ([0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28].includes(item.category)) {
               item.equipped = 0;
             }
           }
-
-          // Set equipped=1 on those contained in the packet
+          
           for (const [slotName, category] of Object.entries(accessorySlotMap)) {
             const uniqueId = accessoryData[slotName];
             if (uniqueId !== 0 && uniqueId !== 0xFFFFFFFF) {
-              for (const item of session.inventory.values()) {
+              for (const [key, item] of session.inventory) {
                 if (item.uniqueId === uniqueId && item.category === category) {
                   item.equipped = 1;
                   break;
@@ -476,8 +425,7 @@ function startServer() {
               }
             }
           }
-
-          // Ack packet (what you already had)
+          
           const resp = Buffer.alloc(8, 0);
           resp.writeUInt16LE(8, 0);
           resp.writeUInt16LE(0x0C30, 2);
@@ -485,22 +433,16 @@ function startServer() {
           resp.writeUInt16LE(0, 6);
           sock.write(resp);
           logPkt('>', resp, 'ACCESSORY_EQUIP SUCCESS', `[MAIN #${connId}] `);
-
-          // Update emu-settings.json snapshot from this session
-          updateSettingsFromSession(session);
-
-          // **broadcast appearance** so the avatar actually updates
-          const room = session.getCurrentRoom();
-          if (room) {
-            // send to everyone, including self
-            room.broadcastToAll(pkt);
-          } else {
-            // at least send back to this player so their own model updates
-            sock.write(pkt);
-          }
+          // Auto-save inventory after accessory equip
+try {
+    const { cmdSaveInventory } = require('./commands');
+    const result = cmdSaveInventory([], session);
+    console.log("[AUTOSAVE] " + result);
+} catch (e) {
+    console.log("[AUTOSAVE] Failed:", e.message);
+}
           break;
         }
-
         
         case OP.INVENTORY:
         {
@@ -1424,9 +1366,15 @@ function startServer() {
   });
 });
 
-console.log('====================================');
-console.log(' Welcome to iDate Revival Project!');
-console.log('====================================');
+console.log('=============================================');
+console.log(' Hello! I hope you will enjoy this project!');
+console.log(' I made this hoping it will bring you back');
+console.log('      to those simple times we had.');
+console.log('              Please Enjoy!');
+console.log('                                             ');
+console.log('               ❤️  Kijuwoo.');
+console.log('=============================================');
+console.log('');
 
 mainServer.listen(MAIN_PORT, HOST, () => {
   console.log(`[MAIN] Listening on ${HOST}:${MAIN_PORT}`);
@@ -1533,3 +1481,52 @@ module.exports = {
 if (require.main === module) {
   startServer();
 }
+// Control Port for external apps (VB.NET, Python, etc)
+const net = require('net');
+const { executeCommand, cmdSaveInventory, cmdLoadInventory, cmdGetItems } = require('./commands');
+
+
+// Control Port for external apps (VB.NET, Python, etc)
+const CONTROL_PORT = 8120;
+
+net.createServer(sock => {
+    console.log('[3XPLOIT] Connected:', sock.remoteAddress);
+
+    sock.on('data', data => {
+        const message = data.toString().trim();
+        const session = global.activeSession;
+
+        if (!session) {
+            sock.write('NO ACTIVE SESSION\n');
+            return;
+        }
+
+        // Handle special commands
+        // ➤ Handle request from VB.NET for item list
+        if (message === "getitemdb") {
+            console.log("[3XPLOIT] Sending item DB...");
+            sock.write(JSON.stringify(cmdGetItems()) + "\n");
+            return;
+        }
+         if (message === "getGender") {
+            console.log("[3XPLOIT] Sending session gender...");
+            sock.write(JSON.stringify(session.gender) + "\n");
+            return;
+        }
+
+        const result = executeCommand(message, session);
+
+        if (Array.isArray(result)) {
+            sock.write(JSON.stringify(result) + "\n");
+        } else {
+            sock.write(JSON.stringify({ result }) + "\n");
+        }
+    });
+
+    sock.on('close', () => {
+        console.log('[3XPLOIT] Client disconnected');
+    });
+
+}).listen(CONTROL_PORT, '127.0.0.1', () => {
+    console.log(`[3XPLOIT] Listening on 127.0.0.1:${CONTROL_PORT}`);
+});
